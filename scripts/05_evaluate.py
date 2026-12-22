@@ -1,0 +1,87 @@
+"""Test-year evaluation: comparison, ablations, acceptance rule, breakdowns, block bootstrap."""
+import sys, json, time
+from pathlib import Path
+import numpy as np, pandas as pd
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ndvihorizon.study import Study, scores, CFG
+from ndvihorizon import baselines as bl
+from ndvihorizon.data import ROOT
+OUT = ROOT / "results/tables"; th = {k: json.load(open(OUT / f"theta_{k}.json"))["theta"] for k in ("main", "noq", "middle", "delay0")}; t0 = time.time()
+S = Study(); every = np.ones(len(S.T), bool); R = {}
+m = bl.middle(S); s2 = S.s[:, None]; one = np.ones((1, 1)); R["season_profile"] = [S.K0, S.lam0]   # best seasonal profile by inner validation
+k, kp = bl.kalman(S, CFG["grid"]["season"]); b, bc, bi = bl.boosting(S, [[S.K0, S.lam0], [th["main"]["K"], th["main"]["lam"]]])
+o, st, age = S.forecast(th["main"], every); hist = bl.history(S)
+M = {"Set-membership (proposed)": (o, o.mean(-1))}
+pers = np.repeat(hist[0][:, :, :1], 2, 2); M["Persistence"] = (bl.conformal(S, pers, dict(scaled=s2, glob=one))[0], pers)
+M["Seasonal profile"] = (bl.conformal(S, m, dict(scaled=s2, glob=one))[0], m)
+M["Kalman filter"] = (k, k.mean(-1)); R["kalman"] = kp
+M["Quantile boosting (CQR)"] = (b, bc); R["boosting"] = bi
+print("fitted", round(time.time() - t0), "s", kp, bi, flush=True)
+fin = np.isfinite(S.y) & S.test[None, :, None]; ok = fin & (st == 0)[..., None] & np.isfinite(pers)
+R["cases"] = dict(good_targets=int(fin.sum()), compared=int(ok.sum()), **{f"compared_h{h+1}": int(ok[..., h].sum()) for h in range(2)},
+                  inconsistent=int((fin & (st == 1)[..., None]).sum()), no_observation=int((fin & (st == 2)[..., None]).sum()),
+                  pixels=int(ok.any((1, 2)).sum()), issue_days=int(ok.any((0, 2)).sum()))
+rows = []
+for n, (I, C) in M.items():
+    for h in range(2):
+        g = ok[..., h]; rows.append(dict(method=n, window=h + 1, **scores(S.y[..., h][g], I[..., h, 0][g], I[..., h, 1][g], C[..., h][g])))
+pd.DataFrame(rows).to_csv(OUT / "comparison.csv", index=False)
+bad = fin & (st == 1)[..., None]; R["inconsistent_MAE"] = {n: float(np.nanmean(np.abs(S.y - C)[bad])) for n, (I, C) in M.items() if n[:3] != "Set"}
+# --- block bootstrap (0.5-degree cells x calendar years) of differences to the proposed model
+B = CFG["bootstrap"]; cell = np.unique(np.stack([(S.lat // B["block_deg"]), (S.lon // B["block_deg"])], 1), axis=0, return_inverse=True)[1].ravel()
+yr = S.year - S.year.min(); nb = cell.max() + 1; blk = (cell[:, None] * (yr.max() + 1) + yr[None]); rng = np.random.default_rng(B["seed"])
+def per(I, C, h):
+    y = S.y[..., h]; L, U = I[..., h, 0], I[..., h, 1]
+    return dict(MAE=np.abs(y - C[..., h]), IS=U - L + 20*(np.maximum(L - y, 0) + np.maximum(y - U, 0)), cov=((y >= L) & (y <= U)).astype(float), W=U - L)
+def boot(x, g):
+    ids = blk[g]; u, inv = np.unique(ids, return_inverse=True); sm = np.bincount(inv, x[g]); c = np.bincount(inv); i = rng.integers(0, len(u), (B["n"], len(u)))
+    d = sm[i].sum(1) / c[i].sum(1); return [float(x[g].mean()), *map(float, np.quantile(d, [.025, .975])), len(u)]
+R["bootstrap"] = {}
+for h in range(2):
+    g = ok[..., h]; p0 = per(*M["Set-membership (proposed)"], h); R["bootstrap"][f"coverage_h{h+1}"] = boot(p0["cov"], g)
+    for n, v in M.items():
+        if n[:3] == "Set": continue
+        q = per(*v, h)
+        for k_ in ("MAE", "IS", "W"): R["bootstrap"][f"{n}|{k_}|h{h+1}"] = boot(q[k_] - p0[k_], g)
+        R["bootstrap"][f"{n}|coverage|h{h+1}"] = boot(q["cov"], g)
+# --- ablations
+rows = []
+def add(name, S_, o_, st_, how):
+    for h in range(2):
+        g = np.isfinite(S_.y[..., h]) & S_.test & (st_ == 0) & ok[..., h]; f = np.isfinite(S_.y[..., h]) & S_.test
+        rows.append(dict(variant=name, setting=how, window=h + 1, inconsistent=float((st_[f] == 1).mean()), **scores(S_.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g])))
+add("full", S, o, st, "main")
+for n, kw in (("box", dict(boxed=True)), ("single_day", dict(single=True))): v = S.forecast(th["main"], every, **kw); add(n, S, v[0], v[1], "same theta")
+v = S.forecast(dict(th["main"], ratio=1.), every); add("one_error_bound", S, v[0], v[1], "same theta")
+v = S.forecast(th["noq"], every); add("one_error_bound", S, v[0], v[1], "re-tuned")
+S2 = Study(date="middle"); v = S2.forecast(th["main"], every); add("window_middle_date", S2, v[0], v[1], "same theta"); v = S2.forecast(th["middle"], every); add("window_middle_date", S2, v[0], v[1], "re-tuned")
+S0 = Study(delay=0); v = S0.forecast(th["delay0"], every); add("delay_0", S0, v[0], v[1], "re-tuned")
+pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False)
+# --- acceptance rule
+rows = []
+for tau in CFG["tau"]:
+    for n, (I, C) in M.items():
+        for h in range(2):
+            c = I[..., h, :].mean(-1); w = (I[..., h, 1] - I[..., h, 0]) / 2; g = fin[..., h] & np.isfinite(pers[..., 0]); a = g & (w <= tau) & ((st == 0) | (n[:3] != "Set")); e = np.abs(S.y[..., h] - C[..., h])
+            r = dict(tau=tau, method=n, window=h + 1, rate=a.sum() / g.sum(), MAE_acc=e[a].mean() if a.any() else np.nan, within=(e[a] <= tau).mean() if a.any() else np.nan)
+            rows.append(r)
+pd.DataFrame(rows).to_csv(OUT / "acceptance.csv", index=False)
+rad = (o[..., 1] - o[..., 0]) / 2; T = S.test
+R["horizon"] = {str(tau): [float((h_[:, T] == j).mean()) for j in range(3)] for tau in CFG["tau"] for h_ in [np.where((st == 0) & (rad[..., 0] <= tau), np.where(rad[..., 1] <= tau, 2, 1), 0)]}
+# --- breakdowns of the proposed model
+rows = []; doy = np.broadcast_to(S.doy, age.shape); terc = np.quantile(S.p95, [1/3, 2/3]); veg = np.broadcast_to(np.digitize(S.p95, terc)[:, None], age.shape); lastq = hist[3][..., 0]
+groups = {"age 13-24": age <= 24, "age 25-32": (age > 24) & (age <= 32), "age 33-48": (age > 32) & (age <= 48), "age > 48": age > 48, "last good": lastq == 0, "last marginal": lastq == 1,
+          "Mar-May": (doy > 59) & (doy <= 151), "Jun-Aug": (doy > 151) & (doy <= 243), "Sep-Nov": (doy > 243) & (doy <= 334), "Dec-Feb": (doy <= 59) | (doy > 334), **{f"p95 tercile {i+1}": veg == i for i in range(3)}, **{str(y): np.broadcast_to(S.year == y, age.shape) for y in range(2022, 2027)}}
+for n, g0 in groups.items():
+    for h in range(2):
+        g = ok[..., h] & g0
+        if g.sum() > 20: rows.append(dict(group=n, window=h + 1, accept05=float((rad[..., h][g] <= .05).mean()), **scores(S.y[..., h][g], o[..., h, 0][g], o[..., h, 1][g])))
+pd.DataFrame(rows).to_csv(OUT / "breakdown.csv", index=False); R["p95_terciles"] = terc.tolist()
+# --- endpoint rule (Corollary 1) and run time
+a = S.params(th["main"])["a"]; d2 = np.abs(np.diff(S.seas, 2, axis=1)); chk = tot = same = 0
+for t in np.nonzero(T)[0]:
+    for h in range(2):
+        i = S.wb[t, h] - S.seas0; c = d2[:, i:i + 14].max(1) <= a; chk += c.sum(); tot += len(c)
+R["endpoint_share"] = float(chk / tot); t1 = time.time(); S.forecast(th["main"], T); print("forecasts for", int(T.sum() * len(S.s)), "pixel and issue day pairs in", round(time.time() - t1, 3), "s")
+np.savez_compressed(ROOT / "data/processed/forecasts.npz", o=o, st=st, age=age, y=S.y, T=S.T, wb=S.wb, year=S.year, lat=S.lat, lon=S.lon, p95=S.p95, s=S.s)
+json.dump(R, open(OUT / "evaluation.json", "w"), indent=1); print("time", round(time.time() - t0), "s")

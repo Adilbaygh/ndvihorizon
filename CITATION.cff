@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, please cite them as below."
+type: software
+title: "ndvihorizon: quality- and acquisition-time-aware interval forecasting of vegetation index series"
+abstract: >-
+  Code, configuration, sampled input data, result tables and figures for the manuscript "Quality- and
+  Acquisition-Time-Aware Interval Forecasting of Vegetation Index Series on the Dried Aral Sea Bed". The code is
+  released under the MIT License; the documentation, result tables and figures under CC BY 4.0. The sampled
+  MOD13Q1 and Copernicus DEM values keep the terms of their providers (see README.md).
+authors:
+  - family-names: Kudaybergenov
+    given-names: Adilbay
+    affiliation: "Karakalpak State University named after Berdakh"
+  - family-names: Jalgasbaeva
+    given-names: Malika
+    affiliation: "Karakalpak State University named after Berdakh"
+license: MIT
+version: 1.0.0
+date-released: 2026-12-23
+repository-code: "https://github.com/Adilbaygh/ndvihorizon"
+keywords:
+  - NDVI forecasting
+  - set-membership estimation
+  - interval forecast
+  - selective prediction
+  - Aralkum
+  - MODIS

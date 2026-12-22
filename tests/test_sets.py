@@ -1,0 +1,60 @@
+import numpy as np, pytest
+from ndvihorizon import sets, lp
+
+def polygon(t0, T, D, Y, E, rbar, vbar, a):
+    P = np.empty((sets.MAXV, 2)); Q = np.empty((sets.MAXV, 2))
+    n = sets.state_set(t0, T, np.array(D, np.int64), np.array(Y, float), np.array(E, float), rbar, vbar, a, P, Q)
+    return P, n
+
+def test_polygon_recursion_equals_trajectory_lp():
+    rng = np.random.default_rng(1); worst = 0; empty = 0; done = 0
+    for _ in range(60):
+        T = int(rng.integers(15, 45)); k = int(rng.integers(1, 5)); a = 10 ** rng.uniform(-5, -3)
+        D = np.sort(rng.choice(np.arange(0, T + 1), k, replace=False)); E = rng.uniform(.004, .03, k); Y = rng.normal(0, .015, k)
+        b = T + int(rng.integers(1, 6)); e = b + int(rng.integers(0, 6)); m = .2 + .05 * np.sin(np.arange(b, e + 1) / 9 + rng.uniform(0, 6))
+        P, n = polygon(0, T, D, Y, E, .1, .01, a)
+        ref = lp.lp_window(0, T, D, Y, E, .1, .01, a, b, e, m, .01)
+        if ref is None: assert n == 0; empty += 1; continue
+        assert n > 0
+        got = sets.window(P, n, T, b, e, m, a, .01, False)
+        worst = max(worst, abs(got[0] - ref[0]), abs(got[1] - ref[1])); done += 1
+    print("compared", done, "inconsistent", empty, "max |difference|", worst)
+    assert done >= 30 and worst < 1e-7
+
+def test_worked_example():
+    """P* = {|r| <= 0.02, |r + 16 v| <= 0.015}: radii 0.0310 and 0.0848 against 0.0710 and 0.1248 for the box."""
+    r = np.array([-.02, .02, .02, -.02]); s = np.array([-.015, -.015, .015, .015]); P = np.column_stack([r, (s - r) / 16])
+    m = np.full(16, .3)
+    R = lambda b, box: np.ptp(sets.window(P, 4, 0, b, b + 15, m, 5e-5, .01, box)) / 2
+    assert R(1, False) == pytest.approx(.0310) and R(17, False) == pytest.approx(.0848)
+    assert R(1, True) == pytest.approx(.0710) and R(17, True) == pytest.approx(.1248)
+
+def test_endpoint_rule():
+    """Corollary 1: with |second difference of m| <= a the window ends give the interval."""
+    P, n = polygon(0, 20, [3, 12], [.01, .0], [.01, .01], .1, .01, 1e-4); d = np.arange(25, 41)
+    m = .2 + .0001 * .5 * (d - 30.) ** 2 * .9
+    L, U = sets.window(P, n, 20, 25, 40, m, 1e-4, .01, False)
+    x = [sets.window(P, n, 20, q, q, m[q-25:q-24], 1e-4, .01, False) for q in (25, 40)]
+    assert L == pytest.approx(min(v[0] for v in x)) and U == pytest.approx(max(v[1] for v in x))
+
+def test_random_admissible_trajectories_are_covered():
+    rng = np.random.default_rng(3); a = 2e-4; est = .01
+    for _ in range(300):
+        T = 40; r = rng.uniform(-.05, .05); v = rng.uniform(-.004, .004); R = []
+        for d in range(T + 33): R.append(r); r += v; v += rng.uniform(-a, a) if rng.random() < .5 else a * rng.choice([-1, 1])
+        D = np.array([4, 19, 33]); Y = np.array(R)[D] + rng.uniform(-est, est, 3)
+        P, n = polygon(0, T, D, Y, [est] * 3, .05, .004, a); assert n > 0
+        m = np.zeros(16); L, U = sets.window(P, n, T, T + 17, T + 32, m, a, est, False)
+        y = R[T + int(rng.integers(17, 33))] + rng.uniform(-est, est)
+        assert L - 1e-12 <= y <= U + 1e-12
+
+def test_corners_belong_to_the_state_set():
+    """Proposition 1: with observations up to T only, (max r, max v) and (min r, min v) are points of P_T, so the box loses nothing."""
+    rng = np.random.default_rng(4); done = 0
+    for _ in range(2000):
+        T = int(rng.integers(10, 70)); k = int(rng.integers(1, 7)); D = np.sort(rng.choice(np.arange(0, T + 1), k, replace=False))
+        P, n = polygon(0, T, D, rng.normal(0, .02, k), rng.uniform(.004, .04, k), .1, 10 ** rng.uniform(-4, -2), 10 ** rng.uniform(-6, -3))
+        if n == 0: continue
+        r, v = P[:n, 0], P[:n, 1]; done += 1
+        assert v[r >= r.max() - 1e-11].max() == pytest.approx(v.max(), abs=1e-9) and v[r <= r.min() + 1e-11].min() == pytest.approx(v.min(), abs=1e-9)
+    assert done > 500

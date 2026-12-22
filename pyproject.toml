@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ndvihorizon"
+version = "1.0.0"
+description = "Set-membership interval forecasts of composite NDVI with an unknown acquisition day and a refusal rule"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.0", "scipy>=1.13", "pandas>=2.2", "scikit-learn>=1.5", "numba>=0.60", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "matplotlib>=3.8", "rasterio>=1.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

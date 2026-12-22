@@ -1,0 +1,30 @@
+# Allowlist: everything at the top level stays on this computer unless it is re-included below,
+# so paper/, delete/, venv/ and any new local folder or file never go to GitHub.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/CITATION.cff
+!/MANIFEST.json
+!/pyproject.toml
+!/requirements.txt
+!/requirements-lock.txt
+!/run_all.py
+!/configs/
+!/src/
+!/scripts/
+!/tests/
+!/docs/
+!/data/
+!/results/
+
+# Forecast arrays are recomputed by run_all.py.
+/data/processed/
+/results/logs/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+~$*
