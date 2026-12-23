@@ -31,6 +31,8 @@
 * **Issue days of the test.** 113 composite starts are scheduled from 1 January 2022 to 17 November 2026; a start gives an
   issue day if the file of at least one of the two windows exists (106). `horizon_all_starts` in `evaluation.json` gives
   the admissible horizon for all 113; the seven additional days have no targets, so no error can be computed.
+* **Last composite.** Terra MODIS stopped collecting science data on 1 December 2026, one day before the end of the period
+  that began on 17 November. `without_last_composite` in `evaluation.json` gives Table 1 without this composite as a target.
 * **Interval centers at an equal share.** For every method except persistence (one width per window), the forecasts with the
   narrowest intervals are taken until their number equals that of the proposed model at a tolerance of 0.05.
   Widths are rounded to 12 decimals before sorting, so that ties do not depend on the library version.

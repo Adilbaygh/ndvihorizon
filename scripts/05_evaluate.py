@@ -122,6 +122,11 @@ R["delay_0_later_files"] = dict(issue_days=int(sum(((S0.end <= t) & (S0.end + S.
 g = fin[..., 1] & np.isfinite(pers[..., 1]) & (st == 0) & (rad[..., 1] <= .05); R["window2_issued"] = dict(alone=int(g.sum()), with_window1=int((g & (rad[..., 0] <= .05)).sum())); R["both_issued"] = {}
 for h in range(2):
     g = fin[..., h] & np.isfinite(pers[..., h]) & (st == 0) & (rad[..., h] <= .05) & (b[..., h, 1] - b[..., h, 0] <= .1); R["both_issued"][f"h{h+1}"] = dict(cases=int(g.sum()), proposed=float((np.abs(S.y - o.mean(-1))[..., h][g] <= .05).mean()), boosting=float((np.abs(S.y - bc)[..., h][g] <= .05).mean()))
+# --- Table 1 without the last composite as a target: Terra MODIS stopped collecting science data on 1 December 2026, one day before its end
+i = len(S.start) - 1; u = S.q[:, i] < 2; R["without_last_composite"] = dict(start=iso(S.start[i]), last_usable_day=iso(S.day[u, i].max()), rows=[])
+for n, (I, C) in M.items():
+    for h in range(2):
+        g = ok[..., h] & (S.tidx[:, h] != i)[None]; R["without_last_composite"]["rows"].append(dict(method=n, window=h + 1, **scores(S.y[..., h][g], I[..., h, 0][g], I[..., h, 1][g], C[..., h][g])))
 # --- horizon at all scheduled composite starts, also without a file of either window
 SA = Study(all_starts=True); v = SA.forecast(th["main"], SA.test); i = np.isin(SA.T[SA.test], S.T[T]); assert np.array_equal(v[1][:, i], st[:, T]) and np.allclose(v[0][:, i], o[:, T], atol=1e-12, equal_nan=True)
 q = (v[0][..., 1] - v[0][..., 0]) / 2 <= .05; q = np.where(q[..., 0], np.where(q[..., 1], 2, 1), 0); R["horizon_all_starts"] = dict(issue_days=len(i), pairs=int(q.size), share=[float((q == j).mean()) for j in range(3)], issued_without_files=int((q[:, ~i] > 0).sum()))
