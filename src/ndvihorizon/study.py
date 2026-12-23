@@ -15,13 +15,23 @@ class Study:
         k = land & (n >= px["min_good_train"]) & (p95 >= px["p95_min"]); self.counts["studied"] = int(k.sum())
         for f in ("ndvi", "day", "q"): setattr(self, f, D[f][k])
         for f in ("lat", "lon", "z"): setattr(self, f, D[f][k])
-        self.p95 = p95[k]; self.start, self.end, self.made = D["start"], D["end"], D["made"]
-        self.earlier = [dict(v, **{f: v[f][k] for f in ("ndvi", "day", "q")}) for v in D["earlier"]]
+        self.p95 = p95[k]; self.start, self.end, self.made = D["start"], D["end"], D["made"].copy()
         self.true_day = self.day
-        if date == "middle":
-            self.day = np.broadcast_to((self.start + self.end) // 2, self.day.shape).copy()
-            for v in self.earlier: v["day"] = np.full_like(v["day"], (v["start"] + v["end"]) // 2)
+        if date == "middle": self.day = np.broadcast_to((self.start + self.end) // 2, self.day.shape).copy()
+        self.use_versions(D["earlier"], k, date)
         self.good = good[k]; self.fit_season(tr); self.issues()
+
+    def use_versions(self, earlier, k, date):
+        """Fitting and calibration use the newest version of every file produced by the first test issue day (`freeze`).
+        self.versions[i]: all versions (production day, day, ndvi, q) of the composites with more than one, oldest first."""
+        self.freeze = data.day(self.cfg["split"]["test"][0]) - 1; self.versions = {}; self.day, self.ndvi, self.q = (x.copy() for x in (self.day, self.ndvi, self.q))
+        for v in earlier:
+            i = int(np.nonzero(self.start == v["start"])[0][0]); d = np.full(len(self.ndvi), (v["start"] + v["end"]) // 2) if date == "middle" else v["day"][k]
+            self.versions.setdefault(i, []).append((v["made"], d, v["ndvi"][k], v["q"][k]))
+        for i, L in self.versions.items():
+            L.append((int(self.made[i]), self.day[:, i].copy(), self.ndvi[:, i].copy(), self.q[:, i].copy())); L.sort(key=lambda v: v[0])
+            old = [v for v in L if v[0] <= self.freeze]
+            if old: self.made[i], self.day[:, i], self.ndvi[:, i], self.q[:, i] = old[-1]
 
     def fit_season(self, tr):
         c = self.cfg["season"]; cut = data.day(c["inner_split"]); best = None; self.season_cv = []
@@ -64,21 +74,24 @@ class Study:
         c = self.cfg["split"]; self.cal = (self.year >= c["calibration"][0]) & (self.year <= c["calibration"][1])
         self.test = self.year >= c["test"][0]; self.trn = (self.year <= c["train"][1]) & (self.we[:, 1] < data.day(c["calibration"][0]))
         self.cal &= self.we[:, 1] < data.day(c["test"][0]) + 3          # both windows end before the test years
+        for h in range(2):                                             # calibration targets not produced by the first test issue day
+            self.y[:, self.cal & (self.tidx[:, h] >= 0) & (self.made[self.tidx[:, h]] > self.freeze), h] = np.nan
 
-        self.asof = {}                 # test issue days at which the archived version of an available composite did not exist yet
+        self.asof = {}                 # test issue days whose newest existing version of an available composite differs from the stored one
         for t in np.nonzero(self.test)[0]:
-            for i in np.nonzero((self.end + self.cfg["delay_days"] <= self.T[t]) & (self.made > self.T[t]))[0]:
-                v = [e for e in self.earlier if e["start"] == self.start[i] and e["made"] <= self.T[t]]
-                self.asof.setdefault(int(t), []).append((int(i), max(v, key=lambda e: e["made"]) if v else None))
+            for i in np.nonzero(self.end + self.cfg["delay_days"] <= self.T[t])[0]:
+                if i not in self.versions and self.made[i] <= self.T[t]: continue
+                v = [e for e in self.versions.get(int(i), []) if e[0] <= self.T[t]]
+                if not v or v[-1][0] != self.made[i]: self.asof.setdefault(int(t), []).append((int(i), v[-1] if v else None))
 
     def at(self, t):
-        """Acquisition day, NDVI, residual and quality as they existed on issue day t: a file produced later is replaced by the
-        latest version produced by then, or left out if there was none."""
+        """Acquisition day, NDVI, residual and quality as they existed on issue day t: the newest version of a file produced by
+        then, or no observation if there was none."""
         if t not in self.asof: return self.day, self.ndvi, self.res, self.q
         d, y, r, q = self.day.copy(), self.ndvi.copy(), self.res.copy(), self.q.copy()
         for i, v in self.asof[t]:
             if v is None: q[:, i] = 2; continue
-            d[:, i], y[:, i], q[:, i] = v["day"], v["ndvi"], v["q"]; r[:, i] = y[:, i] - season.evaluate(self.B, d[:, i:i+1])[:, 0]
+            _, d[:, i], y[:, i], q[:, i] = v; r[:, i] = y[:, i] - season.evaluate(self.B, d[:, i:i+1])[:, 0]
         return d, y, r, q
 
     def params(self, th):

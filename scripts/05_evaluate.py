@@ -34,9 +34,9 @@ for h in range(2):                  # the same by window: refusals, coverage of 
 iso = lambda d: str(np.datetime64("2010-01-01") + np.timedelta64(int(d), "D"))
 late = {}
 for t, L in S.asof.items():
-    for i, v in L: late.setdefault(iso(S.start[i]) + (" left out" if v is None else " earlier version"), []).append(iso(S.T[t]))
+    for i, v in L: late.setdefault(iso(S.start[i]) + (" left out" if v is None else " earlier version" if v[0] < S.made[i] else " newer version"), []).append(iso(S.T[t]))
 keep = S.asof; S.asof = {}; v = S.forecast(th["main"], every); S.asof = keep; g = [np.isfinite(S.y[..., h]) & S.test & (v[1] == 0) for h in range(2)]
-R["versions"] = dict(composites={k: dict(first=v[0], last=v[-1], issue_days=len(v)) for k, v in late.items()}, proposed_with_latest_versions=[scores(S.y[..., h][g[h]], v[0][..., h, 0][g[h]], v[0][..., h, 1][g[h]]) for h in range(2)])
+R["versions"] = dict(calibration_freeze=iso(S.freeze), composites={k: dict(first=v[0], last=v[-1], issue_days=len(v)) for k, v in late.items()}, proposed_with_latest_versions=[scores(S.y[..., h][g[h]], v[0][..., h, 0][g[h]], v[0][..., h, 1][g[h]]) for h in range(2)])
 # --- block bootstrap (0.5-degree cells x calendar years) of differences to the proposed model
 B = CFG["bootstrap"]; cell = np.unique(np.stack([(S.lat // B["block_deg"]), (S.lon // B["block_deg"])], 1), axis=0, return_inverse=True)[1].ravel()
 yr = S.year - S.year.min(); nb = cell.max() + 1; blk = (cell[:, None] * (yr.max() + 1) + yr[None]); rng = np.random.default_rng(B["seed"])

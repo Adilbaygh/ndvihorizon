@@ -58,3 +58,11 @@ def test_corners_belong_to_the_state_set():
         r, v = P[:n, 0], P[:n, 1]; done += 1
         assert v[r >= r.max() - 1e-11].max() == pytest.approx(v.max(), abs=1e-9) and v[r <= r.min() + 1e-11].min() == pytest.approx(v.min(), abs=1e-9)
     assert done > 500
+
+def test_point_and_segment_sets_keep_both_slope_limits():
+    """rho = 0 makes the initial box a point; the slope can still move both ways."""
+    a, e = 9.5e-7, .022; m = np.zeros(16); P, n = polygon(0, 48, [0], [0.], [e], 0., 0., a); half = e + a * 64 * 63 / 2
+    got = sets.window(P, n, 48, 49, 64, m, a, e, False); assert got == pytest.approx((-half, half), abs=1e-12)
+    assert got == pytest.approx(lp.lp_window(0, 48, [0], [0.], [e], 0., 0., a, 49, 64, m, e), abs=1e-10)
+    Q = np.empty((sets.MAXV, 2)); n = sets.step(np.array([[.125, -.125], [-.25, .25]]), 2, .01, Q)      # r + v constant
+    assert n == 2 and np.allclose(Q[:n], [[0, -.135], [0, .26]], atol=1e-14)

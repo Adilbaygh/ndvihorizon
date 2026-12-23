@@ -12,6 +12,13 @@ TOL = 1e-13
 @njit(cache=True)
 def step(P, n, a, Q):
     """One day: Q = A P + B[-a, a]. Returns the number of vertices."""
+    x0 = P[0, 0] + P[0, 1]; lo = hi = P[0, 1]; flat = True
+    for i in range(1, n):
+        if P[i, 0] + P[i, 1] != x0: flat = False; break
+        lo = min(lo, P[i, 1]); hi = max(hi, P[i, 1])
+    if flat:                                    # a point (for example rho = 0) or a segment that the shear makes vertical
+        Q[0, 0] = x0; Q[0, 1] = lo - a; Q[1, 0] = x0; Q[1, 1] = hi + a
+        return 2 if hi + a > lo - a else 1
     m = 0
     for i in range(n):
         j = i - 1 if i else n - 1
@@ -28,7 +35,7 @@ def step(P, n, a, Q):
             Q[m, 0] = ri; Q[m, 1] = v - a; m += 1
         elif din < 0 or dout < 0:
             Q[m, 0] = ri; Q[m, 1] = v + a; m += 1
-        else:                                   # vertical or single-point set
+        else:                                   # vertex inside a vertical edge
             Q[m, 0] = ri; Q[m, 1] = v - a if P[k, 1] >= v else v + a; m += 1
     return m
 
@@ -48,7 +55,7 @@ def clip(P, n, s, c, Q):
 
 @njit(cache=True)
 def state_set(t0, T, days, y, eps, rbar, vbar, a, P, Q):
-    """P_T for the box |r| <= rbar, |v| <= vbar on day t0 and residual observations y (days ascending in (t0, T]).
+    """P_T for the box |r| <= rbar, |v| <= vbar on day t0 and residual observations y (days ascending in [t0, T]).
     Returns the number of vertices in P (0 if the constraints are inconsistent)."""
     P[0, 0] = -rbar; P[0, 1] = -vbar; P[1, 0] = rbar; P[1, 1] = -vbar
     P[2, 0] = rbar; P[2, 1] = vbar; P[3, 0] = -rbar; P[3, 1] = vbar

@@ -30,11 +30,20 @@ def test_acquisition_days_lie_in_the_window(S):
     ok = S.q < 2; off = (S.true_day - S.start)[ok]; assert off.min() >= 0 and off.max() <= 15
 
 def test_files_produced_after_the_issue_day_are_not_used(S):
-    assert len(S.asof) >= 4
+    D = data.load(); allv = {}
+    for v in D["earlier"]: allv.setdefault(v["start"], []).append(v["made"])
+    for s, m in zip(D["start"], D["made"]): allv.setdefault(s, []).append(int(m))
     for t in np.nonzero(S.test)[0]:
-        d, _, r, q = S.at(t); L = S.last[t]; late = np.nonzero(S.made[:L] > S.T[t])[0]
-        assert sorted(late) == sorted(i for i, _ in S.asof.get(int(t), []))
-        for i, v in S.asof.get(int(t), []): assert (q[:, i] == 2).all() if v is None else v["made"] <= S.T[t] and np.array_equal(q[:, i], v["q"])
-    t, i = next((t, i) for t, L in S.asof.items() for i, v in L if v is None); assert S.end[i] > S.T[t] - 40; w = np.zeros(len(S.T), bool); w[t] = True   # the late file has no influence
-    a = S.forecast(TH, w); keep = S.res[:, i].copy(); S.res[:, i] = 9.0; b = S.forecast(TH, w); S.res[:, i] = keep
+        q = S.at(t)[3]; ov = dict(S.asof.get(int(t), []))
+        for i in range(S.last[t]):                       # the version used is the newest one produced by the issue day
+            ex = [m for m in allv[S.start[i]] if m <= S.T[t]]; used = S.made[i] if i not in ov else ov[i] and ov[i][0]
+            assert used == (max(ex) if ex else None) and (ex or (q[:, i] == 2).all())
+    t, i = next((t, i) for t, L in S.asof.items() for i, v in L if v is None); assert S.end[i] > S.T[t] - 40; w = np.zeros(len(S.T), bool); w[t] = True
+    a = S.forecast(TH, w); keep = S.res[:, i].copy(); S.res[:, i] = 9.0; b = S.forecast(TH, w); S.res[:, i] = keep       # the late file has no influence
     assert np.array_equal(a[0], b[0], equal_nan=True)
+
+def test_calibration_uses_only_files_produced_by_the_first_test_issue_day(S):
+    assert S.freeze == S.T[S.test].min(); t = np.nonzero(S.cal)[0]
+    assert (S.made[:S.last[t].max()] <= S.freeze).all()
+    for h in range(2):
+        j = S.tidx[t, h]; assert not np.isfinite(S.y[:, t, h][:, (j >= 0) & (S.made[j] > S.freeze)]).any()

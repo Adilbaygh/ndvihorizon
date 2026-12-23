@@ -4,15 +4,16 @@
   belongs to the next year. A record whose acquisition day lies outside its period is unusable.
 * **Quality.** Class 0: pixel reliability 0. Class 1: reliability 1, no adjacent cloud, usefulness index at most 7.
   Unusable: all other records and any record with mixed clouds, snow or ice, shadow, or NDVI outside [−0.2, 1].
-* **Composites.** The latest version is used when the catalog holds several files for one period. Missing
+* **Composites.** Of several files for one period, the version is chosen by the rule in the next item. Missing
   composites are missing observations.
-* **Versions in the test.** The production time in a file name decides whether the file existed on the issue day *T*. If
-  the latest version was produced after *T*, the newest version produced by then replaces it; without one, the composite
-  is left out (`Study.at`). This concerns the composites of 6 March 2022 (one issue day), 16 November 2024 (two) and
-  23 April 2025 (one, left out). The composite of 13 August 2021 was reprocessed in 2026; its earlier version matters
-  only for the long histories of the baselines. Targets always come from the latest version. The files of
-  2010–2018 were produced in 2021 and those of 2019 in 2020, so the calibration uses the latest versions. `evaluation.json`, entry
-  `versions`, gives the results of the proposed model without this rule.
+* **Versions.** The production time in a file name (UTC day) decides whether a file existed on a given day. Fitting and
+  calibration use the newest version of every file produced by the first test issue day, 31 December 2021; a
+  calibration target produced later (period of 19 December 2021, window 2) is not used. At a test issue day *T*, the
+  newest version produced by *T* is used, or the composite is left out (`Study.use_versions`, `Study.at`). In the 48-day
+  history of the selected model this concerns the composites of 6 March 2022 (one issue day), 16 November 2024 (two)
+  and 23 April 2025 (one, left out). The composite of 13 August 2021 was reprocessed in April 2026; its first version
+  is used before that. Test targets come from the latest versions. `evaluation.json`, entry `versions`, lists the
+  issue days and gives the results of the proposed model without the rule at the test issue days.
 * **Issue days.** *T* is the day before the nominal start of a composite. A composite is available if its last day
   plus 8 days is not later than *T*. Observations older than *H* days are not used.
 * **Seasonal level.** Ridge regression on the good observations of 2010–2018, without penalty on the constant. For the
@@ -23,6 +24,8 @@
 * **Parameter selection.** 184 random combinations for each of 8 seasonal settings (duplicates removed), then a
   coordinate search from the best five, which also multiplies *a* and ε0 by a common factor of 0.80–1.20. Only
   2019–2021 is used.
+* **History of the baselines.** Persistence and boosting search the 23 latest available composites; the Kalman filter
+  uses 365 days; the proposed model uses *H* days.
 * **Persistence interval.** Symmetric, with the 0.9 conformal quantile of the calibration errors for each window; the
   scale (common or by pixel) with the smaller calibration width is used. The other baselines are calibrated for each
   window in the same way.
