@@ -114,8 +114,8 @@ for share in (0, .85, .9):
         f = fin[..., h]; g = f & (s_ == 0); z = scores(S.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g])
         rows.append(dict(minimum_share=share, H=q["H"], calibration_share=1 - v.V - v.none, calibration_MPIW=v.MPIW, window=h + 1, interval_share=g.sum() / f.sum(), covered_share=z["PICP"] * g.sum() / f.sum(), accept05=(g & (o_[..., h, 1] - o_[..., h, 0] <= .1)).sum() / f.sum(), **z))
 pd.DataFrame(rows).to_csv(OUT / "issue_share.csv", index=False); S.params(th["main"])
-# --- constant residual (a = 0, no slope), selected again by (11)
-v = S.forecast(th["constant"], every); rows = ablation; add("constant_residual", S, v[0], v[1], "re-tuned"); pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False); S.params(th["main"])
+# --- constant residual (a = 0, no slope), selected again by (11) and with all other parameters unchanged
+v = S.forecast(th["constant"], every); rows = ablation; add("constant_residual", S, v[0], v[1], "re-tuned"); v = S.forecast(dict(th["main"], a=0., nu=1e12), every); add("constant_residual", S, v[0], v[1], "same theta"); pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False); S.params(th["main"])
 # --- test issue days on which the variant without delay uses a file produced later
 R["delay_0_later_files"] = dict(issue_days=int(sum(((S0.end <= t) & (S0.end + S.delay > t) & (S0.made > t)).any() for t in S0.T[S0.test])), of=int(T.sum()))
 # --- window 2 forecasts that also pass in window 1 (horizon 2), and targets for which both the model and boosting issue a forecast

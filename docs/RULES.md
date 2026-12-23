@@ -39,14 +39,16 @@
 * **Persistence interval.** Symmetric, with the 0.9 conformal quantile of the calibration errors for each window; the
   scale (common or by pixel) with the smaller calibration width is used. The other baselines are calibrated for each
   window in the same way.
-* **Comparison.** Table 1 uses the good targets for which the proposed model gives an interval. The issue rates of the
-  refusal rule use all good targets.
+* **Comparison.** Table 1 uses the good targets for which the proposed model gives an interval and a persistence
+  forecast exists. The issue rates of the refusal rule use all good targets with a persistence forecast; those of
+  `issue_share.csv` use all good targets.
 * **Variants.** Table 2 compares each variant with the full model on the cases for which both give an interval
   (`ablation.csv`, columns `full_*`; paired differences with 95 % intervals in `evaluation.json`, `ablation_difference`).
   The delay-free variant keeps the version rule for composites that ended at least 8 days before *T*; it is
   hypothetical, because the composite that ends on *T* cannot have been produced by then: on 97 of the 106 test issue
   days it uses a file produced later (`delay_0_later_files`). The variant with a constant residual sets *a* = 0 and the
-  initial slope to zero (ν = 10¹²); all other parameters are selected again by (11) (`theta_constant.json`).
+  initial slope to zero (ν = 10¹²); all other parameters are selected again by (11) (`theta_constant.json`), which
+  also changes λ and the error bounds, or kept unchanged (setting `same theta`), which isolates the effect of the slope.
 * **Bootstrap.** 2,000 samples of blocks (0.5° cell × calendar year), seed 20261223, percentile intervals.
 * **Example pixel of Figure 2(b).** The 0.75 quantile of the 0.95 NDVI quantile among the fifth of the pixels with the
   most targets. The rule does not use forecast errors.
