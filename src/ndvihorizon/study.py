@@ -4,8 +4,9 @@ from . import data, season, sets
 CFG = yaml.safe_load(open(data.ROOT / "configs/default.yaml"))
 
 class Study:
-    def __init__(self, delay=None, date="actual", cfg=CFG):
-        self.cfg = cfg; D = data.load(); c = cfg; sp = c["split"]
+    def __init__(self, delay=None, date="actual", cfg=CFG, all_starts=False):
+        """all_starts: test issue days also for scheduled composites without a file of either window (forecasts, no targets)."""
+        self.cfg = cfg; self.all_starts = all_starts; D = data.load(); c = cfg; sp = c["split"]
         self.delay = c["delay_days"] if delay is None else delay
         tr = D["start"] < data.day(sp["train"][1] + 1)
         good = (D["q"] == 0) & tr; n = good.sum(1)
@@ -63,7 +64,7 @@ class Study:
         for y in range(y0, y1 + 1):
             for d in range(1, 366, 16):
                 b = data.day(y) + d - 1; b2 = data.day(y) + d + 15 if d < 353 else data.day(y + 1)
-                if b in pos or b2 in pos: S.append((y, d, b, b2, pos.get(b, -1), pos.get(b2, -1)))
+                if b in pos or b2 in pos or (self.all_starts and y >= self.cfg["split"]["test"][0] and b <= self.start[-1]): S.append((y, d, b, b2, pos.get(b, -1), pos.get(b2, -1)))
         S = np.array(S); self.year, self.doy = S[:, 0], S[:, 1]; self.T = S[:, 2] - 1
         self.wb = S[:, 2:4]; self.we = self.wb + 15; self.tidx = S[:, 4:6]
         self.last = np.array([(self.end + self.delay <= T).sum() for T in self.T])

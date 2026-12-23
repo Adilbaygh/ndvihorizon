@@ -21,7 +21,7 @@
   smallest error in 2016–2018 after a fit to 2010–2015.
 * **Residual scale.** Standard deviation of the good training residuals (at least 0.003); the common scale is its
   median over pixels. A third option, the 0.9 quantile of changes within 48 days, was also in the search.
-* **Parameter selection.** 184 random combinations for each of 8 seasonal settings (duplicates removed), then a
+* **Parameter selection.** 187 random combinations for each of 8 seasonal settings (duplicates removed), then a
   coordinate search from the best five, which also multiplies *a* and ε0 by a common factor of 0.80–1.20. Only
   2019–2021 is used.
 * **History of the baselines.** Persistence and boosting search the 23 latest available composites; the Kalman filter
@@ -29,9 +29,11 @@
 * **Order of observations.** The periods of days 353 and 1 overlap, but no usable observation of the studied pixels is
   older than one of an earlier composite (`tests/test_information_set.py`), so file order equals time order.
 * **Issue days of the test.** 113 composite starts are scheduled from 1 January 2022 to 17 November 2026; a start gives an
-  issue day if the file of at least one of the two windows exists (106).
+  issue day if the file of at least one of the two windows exists (106). `horizon_all_starts` in `evaluation.json` gives
+  the admissible horizon for all 113; the seven additional days have no targets, so no error can be computed.
 * **Interval centers at an equal share.** For every method except persistence (one width per window), the forecasts with the
   narrowest intervals are taken until their number equals that of the proposed model at a tolerance of 0.05.
+  Widths are rounded to 12 decimals before sorting, so that ties do not depend on the library version.
 * **Minimum share of intervals.** `issue_share.csv` repeats the choice (11) among the evaluated combinations with at least
   0, 85 or 90 % of the calibration cases with an interval; it is a sensitivity check and not used elsewhere.
 * **Persistence interval.** Symmetric, with the 0.9 conformal quantile of the calibration errors for each window; the
@@ -42,7 +44,9 @@
 * **Variants.** Table 2 compares each variant with the full model on the cases for which both give an interval
   (`ablation.csv`, columns `full_*`; paired differences with 95 % intervals in `evaluation.json`, `ablation_difference`).
   The delay-free variant keeps the version rule for composites that ended at least 8 days before *T*; it is
-  hypothetical, because the composite that ends on *T* cannot have been produced by then.
+  hypothetical, because the composite that ends on *T* cannot have been produced by then: on 97 of the 106 test issue
+  days it uses a file produced later (`delay_0_later_files`). The variant with a constant residual sets *a* = 0 and the
+  initial slope to zero (ν = 10¹²); all other parameters are selected again by (11) (`theta_constant.json`).
 * **Bootstrap.** 2,000 samples of blocks (0.5° cell × calendar year), seed 20261223, percentile intervals.
-* **Example pixel of Figure 1.** The 0.75 quantile of the 0.95 NDVI quantile among the fifth of the pixels with the
+* **Example pixel of Figure 2(b).** The 0.75 quantile of the 0.95 NDVI quantile among the fifth of the pixels with the
   most targets. The rule does not use forecast errors.

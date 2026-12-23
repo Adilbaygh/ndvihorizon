@@ -1,7 +1,7 @@
 """Recompute everything in results/ from data/raw.
 
 venv\\Scripts\\python run_all.py          evaluation with the saved parameters (a few minutes)
-venv\\Scripts\\python run_all.py --full   parameter selection first (four variants in parallel)
+venv\\Scripts\\python run_all.py --full   parameter selection first (five variants in parallel)
 """
 import os, subprocess, sys, time
 from pathlib import Path
@@ -22,7 +22,7 @@ def group(title, jobs):
     print(f"   done in {time.time() - t:.0f} s", flush=True)
 
 group("1. Tests", [("tests", ["-m", "pytest", "-q", "tests"])])
-if "--full" in sys.argv: group("2. Parameter selection, 2019-2021", [(f"calibrate_{v}", ["scripts/04_calibrate.py", v]) for v in ("main", "noq", "middle", "delay0")])
+if "--full" in sys.argv: group("2. Parameter selection, 2019-2021", [(f"calibrate_{v}", ["scripts/04_calibrate.py", v]) for v in ("main", "noq", "middle", "delay0", "constant")])
 else: print("2. Parameter selection skipped (saved results/tables/theta_*.json; use --full to repeat it)")
 group("3. Evaluation, 2022-2026", [("evaluate", ["scripts/05_evaluate.py"])])
 group("4. Box check and figures", [("box", ["scripts/07_box.py"]), ("figures", ["scripts/06_figures.py"])])

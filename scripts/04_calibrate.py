@@ -1,4 +1,4 @@
-"""Parameter choice (11) on the calibration years only. Usage: 04_calibrate.py main|noq|middle|delay0"""
+"""Parameter choice (11) on the calibration years only. Usage: 04_calibrate.py main|noq|middle|delay0|constant"""
 import sys, json, time, os
 from pathlib import Path
 os.environ.setdefault("NUMBA_NUM_THREADS", "4")
@@ -11,6 +11,7 @@ tag = sys.argv[1]; g = CFG["grid"]; sel = CFG["select"]; t0 = time.time(); seen 
 S = Study(date="middle") if tag == "middle" else Study(delay=0) if tag == "delay0" else Study()
 opts = {k: g[k] for k in ("season", "mode", "a", "eps0", "ratio", "H", "nu", "m")}
 if tag == "noq": opts["ratio"] = [1.0]
+if tag == "constant": opts["a"] = [0.0]; opts["nu"] = [1e12]     # residual without slope: constant over the history and the windows
 y = S.y[:, S.cal]; ev = np.isfinite(y); has = ev.any(2)
 
 def run(c):

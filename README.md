@@ -17,7 +17,7 @@ python -m venv venv && . venv/bin/activate
 pip install -r requirements-lock.txt     # exact versions (Python 3.13); minimum versions: requirements.txt
 python scripts/09_manifest.py --check    # checksums of the published files
 python run_all.py                        # tests, evaluation, figures, model check (about 3 min)
-python run_all.py --full                 # also repeats the parameter selection (about 13 min on 16 threads)
+python run_all.py --full                 # also repeats the parameter selection (about 15 min on 16 threads)
 ```
 
 On Windows, in PowerShell, use `python -m venv venv` and `.\venv\Scripts\python` in place of `python`.

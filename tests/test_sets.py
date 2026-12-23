@@ -66,3 +66,15 @@ def test_point_and_segment_sets_keep_both_slope_limits():
     assert got == pytest.approx(lp.lp_window(0, 48, [0], [0.], [e], 0., 0., a, 49, 64, m, e), abs=1e-10)
     Q = np.empty((sets.MAXV, 2)); n = sets.step(np.array([[.125, -.125], [-.25, .25]]), 2, .01, Q)      # r + v constant
     assert n == 2 and np.allclose(Q[:n], [[0, -.135], [0, .26]], atol=1e-14)
+
+def test_constant_residual_is_an_intersection_of_strips():
+    """With a = 0 and no initial slope, (5)-(7) reduce to the intersection of the level box with the strips of the observations."""
+    rng = np.random.default_rng(5); n = 300; T, H = 400, 48; e0, e1, rho = .03, .09, .2; many = 6
+    day = np.sort(rng.integers(T - H, T + 1, (n, many)), 1).astype(np.int64); q = rng.integers(0, 2, (n, many)).astype(np.int8); y = rng.normal(0, .03, (n, many))
+    seas = np.tile(.2 + .05 * np.sin(np.arange(60) / 9), (n, 1)); one = np.ones(n); wb = np.array([[T + 1, T + 17]]); we = wb + 15
+    o, st, _ = sets.forecast_all(np.array([T]), wb, we, np.array([many]), day, y, q, seas, T, H, rho * one, rho / 1e12 * one, 0 * one, e0 * one, e1 * one, False, False)
+    e = np.where(q == 0, e0, e1); lo = np.maximum(-rho, (y - e).max(1)); hi = np.minimum(rho, (y + e).min(1)); ok = lo <= hi
+    assert 0 < ok.sum() < n and np.array_equal(st[:, 0] == 0, ok)
+    for h in range(2):
+        m = seas[0, wb[0, h] - T:we[0, h] - T + 1]
+        assert np.allclose(o[ok, 0, h, 0], m.min() + lo[ok] - e0, atol=1e-10) and np.allclose(o[ok, 0, h, 1], m.max() + hi[ok] + e0, atol=1e-10)

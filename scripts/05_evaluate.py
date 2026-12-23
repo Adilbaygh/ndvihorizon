@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ndvihorizon.study import Study, scores, CFG
 from ndvihorizon import baselines as bl
 from ndvihorizon.data import ROOT
-OUT = ROOT / "results/tables"; th = {k: json.load(open(OUT / f"theta_{k}.json"))["theta"] for k in ("main", "noq", "middle", "delay0")}; t0 = time.time()
+OUT = ROOT / "results/tables"; th = {k: json.load(open(OUT / f"theta_{k}.json"))["theta"] for k in ("main", "noq", "middle", "delay0", "constant")}; t0 = time.time()
 S = Study(); every = np.ones(len(S.T), bool); R = {}
 m = bl.middle(S); s2 = S.s[:, None]; one = np.ones((1, 1)); R["season_profile"] = [S.K0, S.lam0]   # best seasonal profile by inner validation
 k, kp = bl.kalman(S, CFG["grid"]["season"]); b, bc, bi = bl.boosting(S, [[S.K0, S.lam0], [th["main"]["K"], th["main"]["lam"]]])
@@ -66,8 +66,7 @@ for n, kw in (("box", dict(boxed=True)), ("single_day", dict(single=True))): v =
 v = S.forecast(dict(th["main"], ratio=1.), every); add("one_error_bound", S, v[0], v[1], "same theta")
 v = S.forecast(th["noq"], every); add("one_error_bound", S, v[0], v[1], "re-tuned")
 S2 = Study(date="middle"); v = S2.forecast(th["main"], every); add("window_middle_date", S2, v[0], v[1], "same theta"); v = S2.forecast(th["middle"], every); add("window_middle_date", S2, v[0], v[1], "re-tuned")
-S0 = Study(delay=0); v = S0.forecast(th["delay0"], every); add("delay_0", S0, v[0], v[1], "re-tuned")
-pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False)
+S0 = Study(delay=0); v = S0.forecast(th["delay0"], every); add("delay_0", S0, v[0], v[1], "re-tuned"); ablation = rows
 # --- RMSE differences to the proposed model, same block samples of squared errors
 def boot_rmse(a, b, g):
     u, inv = np.unique(blk[g], return_inverse=True); A, B_ = (np.bincount(inv, x[g]) for x in (a, b)); c = np.bincount(inv); i = rng.integers(0, len(u), (B["n"], len(u))); m = c[i].sum(1)
@@ -105,7 +104,7 @@ for h in range(2):
     g = fin[..., h] & np.isfinite(pers[..., 0]); n0 = int((g & (st == 0) & (rad[..., h] <= .05)).sum())
     for n, (I, C) in M.items():
         if n == "Persistence": continue                 # one width per window, no ranking
-        e = np.abs(S.y[..., h] - I[..., h, :].mean(-1)); w = np.where(g & ((st == 0) | (n[:3] != "Set")), I[..., h, 1] - I[..., h, 0], np.inf); a = w <= .1; j = np.argsort(w, axis=None, kind="stable")[:n0]
+        e = np.abs(S.y[..., h] - I[..., h, :].mean(-1)); w = np.where(g & ((st == 0) | (n[:3] != "Set")), np.round(I[..., h, 1] - I[..., h, 0], 12), np.inf); a = w <= .1; j = np.argsort(w, axis=None, kind="stable")[:n0]
         R["center"][f"{n}|h{h+1}"] = dict(eligible=int(g.sum()), issued=int(a.sum()), within=float((e[a] <= .05).mean()), equal_share=n0 / int(g.sum()), equal_MAE=float(e.ravel()[j].mean()), equal_within=float((e.ravel()[j] <= .05).mean()))
 # --- sensitivity of (11) to a minimum share of calibration cases with an interval
 Cal = pd.read_csv(OUT / "calibration_main.csv"); Cal = Cal[Cal.ok]; rows = []
@@ -115,6 +114,17 @@ for share in (0, .85, .9):
         f = fin[..., h]; g = f & (s_ == 0); z = scores(S.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g])
         rows.append(dict(minimum_share=share, H=q["H"], calibration_share=1 - v.V - v.none, calibration_MPIW=v.MPIW, window=h + 1, interval_share=g.sum() / f.sum(), covered_share=z["PICP"] * g.sum() / f.sum(), accept05=(g & (o_[..., h, 1] - o_[..., h, 0] <= .1)).sum() / f.sum(), **z))
 pd.DataFrame(rows).to_csv(OUT / "issue_share.csv", index=False); S.params(th["main"])
+# --- constant residual (a = 0, no slope), selected again by (11)
+v = S.forecast(th["constant"], every); rows = ablation; add("constant_residual", S, v[0], v[1], "re-tuned"); pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False); S.params(th["main"])
+# --- test issue days on which the variant without delay uses a file produced later
+R["delay_0_later_files"] = dict(issue_days=int(sum(((S0.end <= t) & (S0.end + S.delay > t) & (S0.made > t)).any() for t in S0.T[S0.test])), of=int(T.sum()))
+# --- window 2 forecasts that also pass in window 1 (horizon 2), and targets for which both the model and boosting issue a forecast
+g = fin[..., 1] & np.isfinite(pers[..., 1]) & (st == 0) & (rad[..., 1] <= .05); R["window2_issued"] = dict(alone=int(g.sum()), with_window1=int((g & (rad[..., 0] <= .05)).sum())); R["both_issued"] = {}
+for h in range(2):
+    g = fin[..., h] & np.isfinite(pers[..., h]) & (st == 0) & (rad[..., h] <= .05) & (b[..., h, 1] - b[..., h, 0] <= .1); R["both_issued"][f"h{h+1}"] = dict(cases=int(g.sum()), proposed=float((np.abs(S.y - o.mean(-1))[..., h][g] <= .05).mean()), boosting=float((np.abs(S.y - bc)[..., h][g] <= .05).mean()))
+# --- horizon at all scheduled composite starts, also without a file of either window
+SA = Study(all_starts=True); v = SA.forecast(th["main"], SA.test); i = np.isin(SA.T[SA.test], S.T[T]); assert np.array_equal(v[1][:, i], st[:, T]) and np.allclose(v[0][:, i], o[:, T], atol=1e-12, equal_nan=True)
+q = (v[0][..., 1] - v[0][..., 0]) / 2 <= .05; q = np.where(q[..., 0], np.where(q[..., 1], 2, 1), 0); R["horizon_all_starts"] = dict(issue_days=len(i), pairs=int(q.size), share=[float((q == j).mean()) for j in range(3)], issued_without_files=int((q[:, ~i] > 0).sum()))
 # --- endpoint rule (Corollary 1) and run time
 a = S.params(th["main"])["a"]; d2 = np.abs(np.diff(S.seas, 2, axis=1)); chk = tot = same = 0
 for t in np.nonzero(T)[0]:
