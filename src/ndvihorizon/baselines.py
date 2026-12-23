@@ -11,10 +11,10 @@ def history(S, n=3):
     """Last n usable observations before each issue day: value, residual, age, quality [p, t, n]."""
     P, N = S.q.shape[0], len(S.T); V, R, A, Q = (np.full((P, N, n), np.nan) for _ in range(4))
     for t in range(N):
-        L = S.last[t]
+        L = S.last[t]; day, y, res, q = S.at(t)
         for k in range(L - 1, max(-1, L - 24), -1):
-            use = S.q[:, k] < 2; slot = np.isnan(V[:, t]).argmax(1); free = np.isnan(V[:, t]).any(1) & use; i = np.nonzero(free)[0]
-            V[i, t, slot[i]] = S.ndvi[i, k]; R[i, t, slot[i]] = S.res[i, k]; A[i, t, slot[i]] = S.T[t] - S.day[i, k]; Q[i, t, slot[i]] = S.q[i, k]
+            use = q[:, k] < 2; slot = np.isnan(V[:, t]).argmax(1); free = np.isnan(V[:, t]).any(1) & use; i = np.nonzero(free)[0]
+            V[i, t, slot[i]] = y[i, k]; R[i, t, slot[i]] = res[i, k]; A[i, t, slot[i]] = S.T[t] - day[i, k]; Q[i, t, slot[i]] = q[i, k]
     return V, R, A, Q
 
 def middle(S):
@@ -60,10 +60,13 @@ def kalman(S, seasons):
             for sa in (1e-4, 3e-4, 1e-3, 3e-3, 1e-2):
                 for s0 in (.2, .5, 1., 2.):
                     for r in (1., 2., 3.):
-                        C, V = kalman_all(S.T, mid, S.last, S.day.astype(np.int64), S.res, S.q, S.units[unit], sa, s0, r, 365); w = 0
+                        C, V = kalman_all(S.T, mid, S.last, S.day.astype(np.int64), S.res, S.q, S.units[unit], sa, s0, r, 365); w = 0; key = (unit, sa, s0, r)
                         for h in range(2):
                             y = S.y[:, S.cal, h]; g = np.isfinite(y); sd = np.sqrt(V[:, S.cal, h][g]); w += cq(np.abs(y - m[:, S.cal, h] - C[:, S.cal, h])[g] / sd) * sd.mean()
-                        if best is None or w < best[0]: best = (w, (K, lam, unit, sa, s0, r), m + C, V)
+                        if best is None or w < best[0]: best = (w, (K, lam, *key), m + C, V)
+    S.set_season(*best[1][:2]); m = middle(S); unit, *par = best[1][2:]
+    for t in S.asof:                                    # selection uses the calibration years only; replace the affected test days
+        d, _, r, q = S.at(t); C, V = kalman_all(S.T[t:t+1], mid[t:t+1], S.last[t:t+1], d.astype(np.int64), r, q, S.units[unit], *par, 365); best[2][:, t] = m[:, t] + C[:, 0]; best[3][:, t] = V[:, 0]
     o, _ = conformal(S, best[2], dict(kf=np.sqrt(best[3]))); return o, best[1]
 
 def boosting(S, seasons, seed=0):

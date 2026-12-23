@@ -34,7 +34,9 @@ def box_recursion(Ts, wb, last, cday, cy, cq, seas, seas0, H, rbar, vbar, a, e0,
 S = Study(); T = S.test; rows = []
 for nu in (th["nu"], 400, 100, 30, 10):
     q = dict(th, nu=nu); p = S.params(q); o, st, _ = S.forecast(q, T); b, _, _ = S.forecast(q, T, boxed=True)
-    r = box_recursion(S.T[T], S.wb[T], S.last[T], S.day.astype(np.int64), S.res, S.q, S.seas, S.seas0, p["H"], S.rbar, p["vbar"], p["a"], p["eps0"], p["eps1"])
+    rec = lambda t, d, x, c: box_recursion(S.T[t], S.wb[t], S.last[t], d.astype(np.int64), x, c, S.seas, S.seas0, p["H"], S.rbar, p["vbar"], p["a"], p["eps0"], p["eps1"])
+    r = rec(T, S.day, S.res, S.q); ts = np.nonzero(T)[0]
+    for k in S.asof: d, _, x, c = S.at(k); r[:, ts == k] = rec(np.array([k]), d, x, c)
     for h in range(2):
         y = S.y[:, T, h]; g = np.isfinite(y) & (st == 0); w = lambda x: (x[..., h, 1] - x[..., h, 0])[g]
         rows.append(dict(nu=nu, window=h + 1, n=int(g.sum()), MPIW=w(o).mean(), MPIW_box=w(b).mean(), MPIW_recursion=w(r).mean(), share_box_wider=(w(b) - w(o) > 1e-9).mean(), max_box_excess=(w(b) - w(o)).max(),

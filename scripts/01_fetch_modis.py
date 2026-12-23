@@ -2,6 +2,8 @@
 
 Only the window of tile h22v04 that covers the study box is read; every STRIDE-th pixel in both directions
 (about 2.3 km) is kept. One small .npz per composite is written to data/raw/mod13q1/, so the run can be resumed.
+The latest version of each composite goes there; superseded versions of 2021 and later go to data/raw/mod13q1_earlier/, because
+they were the available ones at some issue days.  Usage: 01_fetch_modis.py 2010 2026 | 01_fetch_modis.py earlier
 """
 import json, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -44,8 +46,8 @@ r0, r1, c0, c1 = window()
 rows = np.arange(r0 + STRIDE // 2, r1, STRIDE); cols = np.arange(c0 + STRIDE // 2, c1, STRIDE)
 
 def one(args):
-    f, tok = args
-    name = f["id"].split(".")[1]; out = OUT / f"{name}.npz"
+    f, tok, *folder = args; name = f["id"].split(".")[1]
+    out = folder[0] / (f["id"].split(".")[1] + "_" + f["id"].split(".")[4] + ".npz") if folder else OUT / f"{name}.npz"
     if out.exists(): return name
     d = {}
     for k, b in BANDS.items():
@@ -61,7 +63,15 @@ def one(args):
     np.savez_compressed(out, id=f["id"], start=f["properties"]["start_datetime"][:10], end=f["properties"]["end_datetime"][:10], **d)
     return name
 
-if __name__ == "__main__":
+def token(f): return get(SIGN + urllib.parse.quote(f["assets"][BANDS["ndvi"]]["href"], safe=""))["href"].split("?", 1)[1]
+
+if __name__ == "__main__" and sys.argv[1] == "earlier":
+    E = OUT.parent / "mod13q1_earlier"; E.mkdir(exist_ok=True); used = set(json.load(open(OUT.parent / "items_2010_2026.json"))); fs = {f["id"]: f for y in range(2021, 2027) for f in search(y)}
+    latest = {i.split(".")[1]: i for i in used}; fs = [f for i, f in sorted(fs.items()) if i not in used and i < latest.get(i.split(".")[1], "")]; tok = token(fs[0])
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.tiff"), ThreadPoolExecutor(8) as ex:
+        list(ex.map(one, [(f, tok, E) for f in fs]))
+    print(len(fs), "superseded versions:", *[f["id"] for f in fs])
+elif __name__ == "__main__":
     y0, y1 = int(sys.argv[1]), int(sys.argv[2]); limit = int(sys.argv[3]) if len(sys.argv) > 3 else None
     np.savez(OUT.parent / "grid.npz", rows=rows, cols=cols)
     best = {}
@@ -70,8 +80,7 @@ if __name__ == "__main__":
             n = f["id"].split(".")[1]
             if n not in best or f["id"] > best[n]["id"]: best[n] = f
     fs = [best[k] for k in sorted(best)][:limit]
-    href = fs[0]["assets"][BANDS["ndvi"]]["href"]
-    tok = get(SIGN + urllib.parse.quote(href, safe=""))["href"].split("?", 1)[1]   # valid for the whole container
+    tok = token(fs[0])   # valid for the whole container
     json.dump([f["id"] for f in fs], open(OUT.parent / f"items_{y0}_{y1}.json", "w"), indent=0)
     print(len(fs), "items; window", (r0, r1, c0, c1), "grid", len(rows), "x", len(cols), flush=True)
     t = time.time()

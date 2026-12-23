@@ -4,8 +4,15 @@
   belongs to the next year. A record whose acquisition day lies outside its period is unusable.
 * **Quality.** Class 0: pixel reliability 0. Class 1: reliability 1, no adjacent cloud, usefulness index at most 7.
   Unusable: all other records and any record with mixed clouds, snow or ice, shadow, or NDVI outside [−0.2, 1].
-* **Composites.** The latest reprocessing is used when the catalog holds several files for one period. Missing
+* **Composites.** The latest version is used when the catalog holds several files for one period. Missing
   composites are missing observations.
+* **Versions in the test.** The production time in a file name decides whether the file existed on the issue day *T*. If
+  the latest version was produced after *T*, the newest version produced by then replaces it; without one, the composite
+  is left out (`Study.at`). This concerns the composites of 6 March 2022 (one issue day), 16 November 2024 (two) and
+  23 April 2025 (one, left out). The composite of 13 August 2021 was reprocessed in 2026; its earlier version matters
+  only for the long histories of the baselines. Targets always come from the latest version. The files of
+  2010–2018 were produced in 2021 and those of 2019 in 2020, so the calibration uses the latest versions. `evaluation.json`, entry
+  `versions`, gives the results of the proposed model without this rule.
 * **Issue days.** *T* is the day before the nominal start of a composite. A composite is available if its last day
   plus 8 days is not later than *T*. Observations older than *H* days are not used.
 * **Seasonal level.** Ridge regression on the good observations of 2010–2018, without penalty on the constant. For the
@@ -21,6 +28,10 @@
   window in the same way.
 * **Comparison.** Table 1 uses the good targets for which the proposed model gives an interval. The issue rates of the
   refusal rule use all good targets.
+* **Variants.** Table 2 compares each variant with the full model on the cases for which both give an interval
+  (`ablation.csv`, columns `full_*`; paired differences with 95 % intervals in `evaluation.json`, `ablation_difference`).
+  The delay-free variant keeps the version rule for composites that ended at least 8 days before *T*; it is
+  hypothetical, because the composite that ends on *T* cannot have been produced by then.
 * **Bootstrap.** 2,000 samples of blocks (0.5° cell × calendar year), seed 20261223, percentile intervals.
 * **Example pixel of Figure 1.** The 0.75 quantile of the 0.95 NDVI quantile among the fifth of the pixels with the
   most targets. The rule does not use forecast errors.

@@ -28,14 +28,23 @@ for p in range(n):
 scale = np.median(np.maximum(sd, .003)); assert th["mode"] == "global"
 a, e0 = th["m"] * th["a"] * scale, th["m"] * th["eps0"] * scale; e1 = e0 * th["ratio"]; print(f"eps0 {e0:.4f}, eps1 {e1:.4f}, a {a:.2e}")
 
+# versions of the files: at a test issue day only those produced by then count; a superseded version replaces the archived one
+def known(p, T):
+    d, v, c = day[p].copy(), y[p].copy(), q[p].copy()
+    for i in np.nonzero((end + 8 <= T) & (D["made"] > T))[0]:
+        old = sorted((e for e in D["earlier"] if e["start"] == start[i] and e["made"] <= T), key=lambda e: e["made"])
+        if old: d[i], v[i], c[i] = (old[-1][k][keep][p] for k in ("day", "ndvi", "q"))
+        else: c[i] = 2
+    return d, v, c
+
 def lp(p, T, days):
     """Smallest and largest admissible value over the window days, or None (no observation) or 'empty'. Unknowns: r, v at T - H and u."""
-    use = (end + 8 <= T) & (q[p] < 2) & (day[p] >= T - H) & (day[p] <= T); 
+    dp, yp, qp = known(p, T); use = (end + 8 <= T) & (qp < 2) & (dp >= T - H) & (dp <= T)
     if not use.any(): return None
     m = max(days) - (T - H); row = lambda k: np.r_[1., k, [max(0, k - 1 - j) for j in range(m)]]      # r on day T - H + k
     G, h = [], []
     for i in np.nonzero(use)[0]:
-        z = row(day[p, i] - (T - H)); r = y[p, i] - (X([day[p, i]]) @ coef[p])[0]; e = e0 if q[p, i] == 0 else e1; G += [z, -z]; h += [r + e, e - r]
+        z = row(dp[i] - (T - H)); r = yp[i] - (X([dp[i]]) @ coef[p])[0]; e = e0 if qp[i] == 0 else e1; G += [z, -z]; h += [r + e, e - r]
     B = [(-rho[p], rho[p]), (-rho[p] / nu, rho[p] / nu)] + [(-1, 1)] * m; C = np.r_[1., 1., np.full(m, a)]          # u scaled by a
     L, U = np.inf, -np.inf
     for d in days:
@@ -46,10 +55,11 @@ def lp(p, T, days):
 
 rng = np.random.default_rng(int(sys.argv[1]) if len(sys.argv) > 1 else 0); test = np.nonzero(F["year"] >= 2022)[0]; worst = 0; cnt = dict(interval=0, empty=0, none=0); bad = 0
 bucket = [rng.permutation(np.argwhere(F["st"][:, test] == s))[:k] for s, k in ((0, 400), (1, 100), (2, 100))]
+late = [j for j, t in enumerate(test) if ((end + 8 <= F["T"][t]) & (end + 60 > F["T"][t]) & (D["made"] > F["T"][t])).any()]; bucket.append([(p, j) for j in late for p in rng.permutation(n)[:25]])   # days with a late file
 for p, j in np.concatenate(bucket):
     t = test[j]; T = int(F["T"][t]); hh = int(rng.integers(2)); w = int(F["wb"][t, hh]); assert F["wb"][t, 0] == T + 1
     r = lp(p, T, range(w, w + 16)); s = F["st"][p, t]
     if r is None: cnt["none"] += 1; bad += s != 2
     elif r == "empty": cnt["empty"] += 1; bad += s != 1
     else: cnt["interval"] += 1; bad += s != 0; worst = max(worst, np.abs(np.array(r) - F["o"][p, t, hh]).max()) if s == 0 else worst
-print(cnt, "status mismatches", bad, "largest difference of L, U", worst, f"{time.time() - t0:.0f} s"); sys.exit(bool(bad or worst > 1e-6))
+print(len(late), "issue days with a file produced later;", cnt, "status mismatches", bad, "largest difference of L, U", worst, f"{time.time() - t0:.0f} s"); sys.exit(bool(bad or worst > 1e-6))

@@ -28,3 +28,13 @@ def test_training_quantities_ignore_later_years(S):
 
 def test_acquisition_days_lie_in_the_window(S):
     ok = S.q < 2; off = (S.true_day - S.start)[ok]; assert off.min() >= 0 and off.max() <= 15
+
+def test_files_produced_after_the_issue_day_are_not_used(S):
+    assert len(S.asof) >= 4
+    for t in np.nonzero(S.test)[0]:
+        d, _, r, q = S.at(t); L = S.last[t]; late = np.nonzero(S.made[:L] > S.T[t])[0]
+        assert sorted(late) == sorted(i for i, _ in S.asof.get(int(t), []))
+        for i, v in S.asof.get(int(t), []): assert (q[:, i] == 2).all() if v is None else v["made"] <= S.T[t] and np.array_equal(q[:, i], v["q"])
+    t, i = next((t, i) for t, L in S.asof.items() for i, v in L if v is None); assert S.end[i] > S.T[t] - 40; w = np.zeros(len(S.T), bool); w[t] = True   # the late file has no influence
+    a = S.forecast(TH, w); keep = S.res[:, i].copy(); S.res[:, i] = 9.0; b = S.forecast(TH, w); S.res[:, i] = keep
+    assert np.array_equal(a[0], b[0], equal_nan=True)

@@ -27,6 +27,16 @@ for n, (I, C) in M.items():
         g = ok[..., h]; rows.append(dict(method=n, window=h + 1, **scores(S.y[..., h][g], I[..., h, 0][g], I[..., h, 1][g], C[..., h][g])))
 pd.DataFrame(rows).to_csv(OUT / "comparison.csv", index=False)
 bad = fin & (st == 1)[..., None]; R["inconsistent_MAE"] = {n: float(np.nanmean(np.abs(S.y - C)[bad])) for n, (I, C) in M.items() if n[:3] != "Set"}
+for h in range(2):                  # the same by window: refusals, coverage of all good targets, persistence error where the model refused
+    e = np.abs(S.y - pers)[..., h]; f = fin[..., h]; hit = ok[..., h] & (S.y[..., h] >= o[..., h, 0]) & (S.y[..., h] <= o[..., h, 1])
+    R[f"window{h+1}"] = dict(good_targets=int(f.sum()), with_persistence=int((f & np.isfinite(pers[..., h])).sum()), interval=int((f & (st == 0)).sum()), inconsistent=int((f & (st == 1)).sum()), no_observation=int((f & (st == 2)).sum()), covered=int(hit.sum()),
+        persistence_MAE_inconsistent=float(np.nanmean(e[f & (st == 1)])), persistence_MAE_interval=float(e[ok[..., h]].mean()))
+iso = lambda d: str(np.datetime64("2010-01-01") + np.timedelta64(int(d), "D"))
+late = {}
+for t, L in S.asof.items():
+    for i, v in L: late.setdefault(iso(S.start[i]) + (" left out" if v is None else " earlier version"), []).append(iso(S.T[t]))
+keep = S.asof; S.asof = {}; v = S.forecast(th["main"], every); S.asof = keep; g = [np.isfinite(S.y[..., h]) & S.test & (v[1] == 0) for h in range(2)]
+R["versions"] = dict(composites={k: dict(first=v[0], last=v[-1], issue_days=len(v)) for k, v in late.items()}, proposed_with_latest_versions=[scores(S.y[..., h][g[h]], v[0][..., h, 0][g[h]], v[0][..., h, 1][g[h]]) for h in range(2)])
 # --- block bootstrap (0.5-degree cells x calendar years) of differences to the proposed model
 B = CFG["bootstrap"]; cell = np.unique(np.stack([(S.lat // B["block_deg"]), (S.lon // B["block_deg"])], 1), axis=0, return_inverse=True)[1].ravel()
 yr = S.year - S.year.min(); nb = cell.max() + 1; blk = (cell[:, None] * (yr.max() + 1) + yr[None]); rng = np.random.default_rng(B["seed"])
@@ -44,12 +54,13 @@ for h in range(2):
         q = per(*v, h)
         for k_ in ("MAE", "IS", "W"): R["bootstrap"][f"{n}|{k_}|h{h+1}"] = boot(q[k_] - p0[k_], g)
         R["bootstrap"][f"{n}|coverage|h{h+1}"] = boot(q["cov"], g)
-# --- ablations
-rows = []
+# --- ablations: variant and full model on the same cases; paired differences (variant minus full)
+rows = []; pf = [per(*M["Set-membership (proposed)"], h) for h in range(2)]; R["ablation_difference"] = {}
 def add(name, S_, o_, st_, how):
     for h in range(2):
         g = np.isfinite(S_.y[..., h]) & S_.test & (st_ == 0) & ok[..., h]; f = np.isfinite(S_.y[..., h]) & S_.test
-        rows.append(dict(variant=name, setting=how, window=h + 1, inconsistent=float((st_[f] == 1).mean()), **scores(S_.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g])))
+        rows.append(dict(variant=name, setting=how, window=h + 1, inconsistent=float((st_[f] == 1).mean()), **scores(S_.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g]), **{f"full_{a}": b for a, b in scores(S.y[..., h][g], o[..., h, 0][g], o[..., h, 1][g]).items()}))
+        if name != "full": q = per(o_, o_.mean(-1), h); R["ablation_difference"][f"{name}|{how}|h{h+1}"] = dict(share_of_cases=float(g.sum() / ok[..., h].sum()), **{x: boot(q[x] - pf[h][x], g) for x in ("MAE", "IS", "cov", "W")})
 add("full", S, o, st, "main")
 for n, kw in (("box", dict(boxed=True)), ("single_day", dict(single=True))): v = S.forecast(th["main"], every, **kw); add(n, S, v[0], v[1], "same theta")
 v = S.forecast(dict(th["main"], ratio=1.), every); add("one_error_bound", S, v[0], v[1], "same theta")
@@ -57,6 +68,13 @@ v = S.forecast(th["noq"], every); add("one_error_bound", S, v[0], v[1], "re-tune
 S2 = Study(date="middle"); v = S2.forecast(th["main"], every); add("window_middle_date", S2, v[0], v[1], "same theta"); v = S2.forecast(th["middle"], every); add("window_middle_date", S2, v[0], v[1], "re-tuned")
 S0 = Study(delay=0); v = S0.forecast(th["delay0"], every); add("delay_0", S0, v[0], v[1], "re-tuned")
 pd.DataFrame(rows).to_csv(OUT / "ablation.csv", index=False)
+# --- RMSE differences to the proposed model, same block samples of squared errors
+def boot_rmse(a, b, g):
+    u, inv = np.unique(blk[g], return_inverse=True); A, B_ = (np.bincount(inv, x[g]) for x in (a, b)); c = np.bincount(inv); i = rng.integers(0, len(u), (B["n"], len(u))); m = c[i].sum(1)
+    d = np.sqrt(A[i].sum(1) / m) - np.sqrt(B_[i].sum(1) / m); return [float(np.sqrt(a[g].mean()) - np.sqrt(b[g].mean())), *map(float, np.quantile(d, [.025, .975])), len(u)]
+for h in range(2):
+    for n, (I, C) in M.items():
+        if n[:3] != "Set": R["bootstrap"][f"{n}|RMSE|h{h+1}"] = boot_rmse((S.y[..., h] - C[..., h])**2, (S.y[..., h] - o[..., h, :].mean(-1))**2, ok[..., h])
 # --- acceptance rule
 rows = []
 for tau in CFG["tau"]:

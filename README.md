@@ -35,12 +35,12 @@ A run writes into `results/` and overwrites the published files; `git status` sh
 | `scripts/04`–`07` | parameter selection (11), test evaluation, figures, check of Proposition 1 |
 | `scripts/08_model_check.py` | forecasts recomputed from the equations of the paper without the model code |
 | `docs/RULES.md` | computational rules that the paper gives in one line |
-| `data/raw/` | every tenth pixel of MOD13Q1 v6.1 over the study area, and elevations at these pixels |
+| `data/raw/` | every tenth pixel of MOD13Q1 v6.1 over the study area, superseded file versions (`mod13q1_earlier/`), and elevations |
 
 | Result in the paper | File in `results/` |
 |---|---|
 | Table 1 | `tables/comparison.csv` |
-| Table 2 | `tables/ablation.csv` |
+| Table 2 | `tables/evaluation.json` (`ablation_difference`), `tables/ablation.csv` |
 | Figures 1 and 2 | `figures/fig1.png`, `figures/fig2.png` (values: `tables/acceptance.csv`) |
 | Confidence intervals, refusals, admissible horizon | `tables/evaluation.json` |
 | Coverage by vegetation density, season and year | `tables/breakdown.csv` |

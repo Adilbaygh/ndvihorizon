@@ -15,9 +15,12 @@ class Study:
         k = land & (n >= px["min_good_train"]) & (p95 >= px["p95_min"]); self.counts["studied"] = int(k.sum())
         for f in ("ndvi", "day", "q"): setattr(self, f, D[f][k])
         for f in ("lat", "lon", "z"): setattr(self, f, D[f][k])
-        self.p95 = p95[k]; self.start, self.end = D["start"], D["end"]
+        self.p95 = p95[k]; self.start, self.end, self.made = D["start"], D["end"], D["made"]
+        self.earlier = [dict(v, **{f: v[f][k] for f in ("ndvi", "day", "q")}) for v in D["earlier"]]
         self.true_day = self.day
-        if date == "middle": self.day = np.broadcast_to((self.start + self.end) // 2, self.day.shape).copy()
+        if date == "middle":
+            self.day = np.broadcast_to((self.start + self.end) // 2, self.day.shape).copy()
+            for v in self.earlier: v["day"] = np.full_like(v["day"], (v["start"] + v["end"]) // 2)
         self.good = good[k]; self.fit_season(tr); self.issues()
 
     def fit_season(self, tr):
@@ -62,6 +65,22 @@ class Study:
         self.test = self.year >= c["test"][0]; self.trn = (self.year <= c["train"][1]) & (self.we[:, 1] < data.day(c["calibration"][0]))
         self.cal &= self.we[:, 1] < data.day(c["test"][0]) + 3          # both windows end before the test years
 
+        self.asof = {}                 # test issue days at which the archived version of an available composite did not exist yet
+        for t in np.nonzero(self.test)[0]:
+            for i in np.nonzero((self.end + self.cfg["delay_days"] <= self.T[t]) & (self.made > self.T[t]))[0]:
+                v = [e for e in self.earlier if e["start"] == self.start[i] and e["made"] <= self.T[t]]
+                self.asof.setdefault(int(t), []).append((int(i), max(v, key=lambda e: e["made"]) if v else None))
+
+    def at(self, t):
+        """Acquisition day, NDVI, residual and quality as they existed on issue day t: a file produced later is replaced by the
+        latest version produced by then, or left out if there was none."""
+        if t not in self.asof: return self.day, self.ndvi, self.res, self.q
+        d, y, r, q = self.day.copy(), self.ndvi.copy(), self.res.copy(), self.q.copy()
+        for i, v in self.asof[t]:
+            if v is None: q[:, i] = 2; continue
+            d[:, i], y[:, i], q[:, i] = v["day"], v["ndvi"], v["q"]; r[:, i] = y[:, i] - season.evaluate(self.B, d[:, i:i+1])[:, 0]
+        return d, y, r, q
+
     def params(self, th):
         if (th["K"], th["lam"]) != (self.K, self.lam): self.set_season(th["K"], th["lam"])
         u = self.units[th["mode"]]; m = th.get("m", 1.)
@@ -70,8 +89,15 @@ class Study:
 
     def forecast(self, th, which, boxed=False, single=False):
         p = self.params(th); t = np.nonzero(which)[0]
-        return sets.forecast_all(self.T[t], self.wb[t], self.we[t], self.last[t], self.day.astype(np.int64), self.res, self.q,
-                                 self.seas, self.seas0, p["H"], self.rbar, p["vbar"], p["a"], p["eps0"], p["eps1"], boxed, single)
+        def run(t, d, r, q):
+            return sets.forecast_all(self.T[t], self.wb[t], self.we[t], self.last[t], d.astype(np.int64), r, q,
+                                     self.seas, self.seas0, p["H"], self.rbar, p["vbar"], p["a"], p["eps0"], p["eps1"], boxed, single)
+        out = run(t, self.day, self.res, self.q)
+        for j, k in enumerate(t):
+            if int(k) in self.asof:
+                d, _, r, q = self.at(int(k))
+                for a, b in zip(out, run(t[j:j+1], d, r, q)): a[:, j] = b[:, 0]
+        return out
 
 def scores(y, L, U, c=None, alpha=.1):
     """y, L, U, centre: 1-D arrays of evaluable cases."""
