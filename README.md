@@ -3,7 +3,11 @@
 Code, sampled data and results for the manuscript "Quality- and Acquisition-Time-Aware Interval Forecasting of
 Vegetation Index Series on the Dried Aral Sea Bed" by Adilbay Kudaybergenov and Malika Jalgasbaeva (Karakalpak
 State University named after Berdakh, Nukus, Uzbekistan), prepared for the International Conference on Applied
-Innovations in IT (ICAIIT).
+Innovations in IT (ICAIIT). Version 1.0.0 is archived on Zenodo: https://doi.org/10.5281/zenodo.25566321 (citation data:
+`CITATION.cff`).
+
+This work was carried out within project AL-9424104879, funded by the Agency of Innovative Development under the
+Ministry of Higher Education, Science and Innovation of the Republic of Uzbekistan.
 
 The model bounds the error of each past observation by its quality class, propagates the exact set of admissible
 levels and slopes, and returns the smallest interval that covers every admissible value on every day of a future

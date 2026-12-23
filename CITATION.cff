@@ -17,6 +17,7 @@ authors:
 license: MIT
 version: 1.0.0
 date-released: 2026-12-23
+doi: 10.5281/zenodo.25566321
 repository-code: "https://github.com/Adilbaygh/ndvihorizon"
 keywords:
   - NDVI forecasting
