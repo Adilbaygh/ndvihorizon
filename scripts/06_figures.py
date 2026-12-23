@@ -1,4 +1,4 @@
-"""Figures of the paper: (1) map of the certified share and one pixel's forecasts, (2) acceptance rule."""
+"""Figures of the paper: (1) acceptance rule, (2) map of the share issued and one pixel's forecasts."""
 import sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
@@ -20,10 +20,10 @@ for t in np.nonzero(k)[0]:
         good = acc[i, t, 0]; ax[1].fill_between([day(wb[t, 0]), day(wb[t, 0] + 15)], *[[v] * 2 for v in o[i, t, 0]], color="#2a78b5" if good else "#c9c9c9", alpha=.55, lw=0)
 m = k & ok[i, :, 0]; ax[1].plot([day(v + 8) for v in wb[m, 0]], y[i, m, 0], "k.", ms=2.6); ax[1].set_ylabel("NDVI"); ax[1].set_title("(b)", loc="left", fontsize=8)
 ax[1].xaxis.set_major_locator(matplotlib.dates.YearLocator()); ax[1].xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%Y"))
-fig.tight_layout(pad=.3, h_pad=.6); fig.savefig(F / "fig1.png"); print("example pixel", i, z["lat"][i].round(3), z["lon"][i].round(3), "p95", z["p95"][i].round(3), "targets", m.sum(), "covered", ((y[i, m, 0] >= o[i, m, 0, 0]) & (y[i, m, 0] <= o[i, m, 0, 1])).sum(), "with interval", (st[i, m] == 0).sum())
-a = pd.read_csv(ROOT / "results/tables/acceptance.csv"); fig, ax = plt.subplots(1, 2, figsize=(2.95, 1.75)); S = {"Set-membership (proposed)": ("Set-membership", "#1f5fa8", "o", "-"), "Quantile boosting (CQR)": ("Boosting", "#d1711c", "s", "--"), "Kalman filter": ("Kalman", "#0f9d8a", "^", "-."), "Persistence": ("Persistence", "#777777", "d", ":")}
+fig.tight_layout(pad=.3, h_pad=.6); fig.savefig(F / "fig2.png"); print("example pixel", i, z["lat"][i].round(3), z["lon"][i].round(3), "p95", z["p95"][i].round(3), "targets", m.sum(), "covered", ((y[i, m, 0] >= o[i, m, 0, 0]) & (y[i, m, 0] <= o[i, m, 0, 1])).sum(), "with interval", (st[i, m] == 0).sum())
+a = pd.read_csv(ROOT / "results/tables/acceptance.csv"); fig, ax = plt.subplots(1, 2, figsize=(2.95, 1.85)); S = {"Set-membership (proposed)": ("Set-membership", "#1f5fa8", "o", "-"), "Quantile boosting (CQR)": ("Boosting", "#d1711c", "s", "--"), "Kalman filter": ("Kalman", "#0f9d8a", "^", "-."), "Seasonal profile": ("Seasonal profile", "#8e4fa8", "v", (0, (4, 1, 1, 1, 1, 1))), "Persistence": ("Persistence", "#777777", "d", ":")}
 for n, (l, c, mk, ls) in S.items():
     b = a[(a.method == n) & (a.window == 1)]; ax[0].plot(b.tau, b.rate, color=c, marker=mk, ms=2.8, lw=1, ls=ls, label=l); ax[1].plot(b.tau, b.within, color=c, marker=mk, ms=2.8, lw=1, ls=ls)
 ax[0].set_ylabel("Share accepted"); ax[1].set_ylabel("Accepted with error ≤ τ"); ax[0].set_title("(a)", loc="left", fontsize=8); ax[1].set_title("(b)", loc="left", fontsize=8)
 for q in ax: q.set_xlabel("Tolerance τ", labelpad=1)
-fig.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=4, frameon=False, fontsize=6.6, columnspacing=.7, handlelength=1.6, handletextpad=.3); fig.tight_layout(pad=.3, rect=(0, .09, 1, 1)); fig.savefig(F / "fig2.png")
+fig.legend(*ax[0].get_legend_handles_labels(), loc="lower center", ncol=3, frameon=False, fontsize=6.6, columnspacing=.9, handlelength=1.6, handletextpad=.3); fig.tight_layout(pad=.3, rect=(0, .14, 1, 1)); fig.savefig(F / "fig1.png")

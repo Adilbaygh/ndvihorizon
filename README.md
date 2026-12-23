@@ -41,8 +41,9 @@ A run writes into `results/` and overwrites the published files; `git status` sh
 |---|---|
 | Table 1 | `tables/comparison.csv` |
 | Table 2 | `tables/evaluation.json` (`ablation_difference`), `tables/ablation.csv` |
-| Figures 1 and 2 | `figures/fig1.png`, `figures/fig2.png` (values: `tables/acceptance.csv`) |
-| Confidence intervals, refusals, admissible horizon | `tables/evaluation.json` |
+| Figures 1 (refusal rule) and 2 (map and one pixel) | `figures/fig1.png`, `figures/fig2.png` (values: `tables/acceptance.csv`) |
+| Confidence intervals, refusals, admissible horizon, interval centers, vegetation thirds | `tables/evaluation.json` |
+| Criterion (11) with a minimum share of intervals | `tables/issue_share.csv` |
 | Coverage by vegetation density, season and year | `tables/breakdown.csv` |
 | Check of Proposition 1 | `tables/box.csv` |
 | Selected parameters and all evaluated combinations | `tables/theta_*.json`, `tables/calibration_*.csv` |

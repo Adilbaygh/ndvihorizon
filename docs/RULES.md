@@ -26,6 +26,14 @@
   2019–2021 is used.
 * **History of the baselines.** Persistence and boosting search the 23 latest available composites; the Kalman filter
   uses 365 days; the proposed model uses *H* days.
+* **Order of observations.** The periods of days 353 and 1 overlap, but no usable observation of the studied pixels is
+  older than one of an earlier composite (`tests/test_information_set.py`), so file order equals time order.
+* **Issue days of the test.** 113 composite starts are scheduled from 1 January 2022 to 17 November 2026; a start gives an
+  issue day if the file of at least one of the two windows exists (106).
+* **Interval centers at an equal share.** For every method except persistence (one width per window), the forecasts with the
+  narrowest intervals are taken until their number equals that of the proposed model at a tolerance of 0.05.
+* **Minimum share of intervals.** `issue_share.csv` repeats the choice (11) among the evaluated combinations with at least
+  0, 85 or 90 % of the calibration cases with an interval; it is a sensitivity check and not used elsewhere.
 * **Persistence interval.** Symmetric, with the 0.9 conformal quantile of the calibration errors for each window; the
   scale (common or by pixel) with the smaller calibration width is used. The other baselines are calibrated for each
   window in the same way.

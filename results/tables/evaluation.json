@@ -779,5 +779,138 @@
   0.1710833333333333,
   0.2715433333333333
  ],
+ "terciles": {
+  "1|h1": {
+   "good_targets": 15863,
+   "interval": 12965,
+   "coverage": [
+    0.977786347859622,
+    0.9691457420797833,
+    0.9849658840752756,
+    160
+   ]
+  },
+  "1|h2": {
+   "good_targets": 15802,
+   "interval": 12106,
+   "coverage": [
+    0.9764579547331902,
+    0.9671476119092571,
+    0.9843630631519295,
+    160
+   ]
+  },
+  "2|h1": {
+   "good_targets": 18524,
+   "interval": 15306,
+   "coverage": [
+    0.9214033712269698,
+    0.9028465955357844,
+    0.9370335774428916,
+    145
+   ]
+  },
+  "2|h2": {
+   "good_targets": 18469,
+   "interval": 14743,
+   "coverage": [
+    0.9200298446720477,
+    0.8985501658304205,
+    0.9383001338430597,
+    145
+   ]
+  },
+  "3|h1": {
+   "good_targets": 17398,
+   "interval": 14343,
+   "coverage": [
+    0.8320435055427735,
+    0.7976226467220391,
+    0.8564706807627859,
+    95
+   ]
+  },
+  "3|h2": {
+   "good_targets": 17292,
+   "interval": 13983,
+   "coverage": [
+    0.8019738253593649,
+    0.7652959149770157,
+    0.8328510111222683,
+    94
+   ]
+  }
+ },
+ "only_window2_passes": {
+  "cases": 37,
+  "good_targets": 22,
+  "pairs": 114374
+ },
+ "center": {
+  "Set-membership (proposed)|h1": {
+   "eligible": 51774,
+   "issued": 21947,
+   "within": 0.9540256071444845,
+   "equal_share": 0.42390002704059954,
+   "equal_MAE": 0.015559682658106871,
+   "equal_within": 0.9540256071444845
+  },
+  "Seasonal profile|h1": {
+   "eligible": 51774,
+   "issued": 19055,
+   "within": 0.9490422461296247,
+   "equal_share": 0.42390002704059954,
+   "equal_MAE": 0.019801344369476382,
+   "equal_within": 0.9372123752676903
+  },
+  "Kalman filter|h1": {
+   "eligible": 51774,
+   "issued": 27601,
+   "within": 0.9495670446722945,
+   "equal_share": 0.42390002704059954,
+   "equal_MAE": 0.015329071873626613,
+   "equal_within": 0.9628650840661593
+  },
+  "Quantile boosting (CQR)|h1": {
+   "eligible": 51774,
+   "issued": 33498,
+   "within": 0.9720580333154218,
+   "equal_share": 0.42390002704059954,
+   "equal_MAE": 0.012999765183145932,
+   "equal_within": 0.9861940128491365
+  },
+  "Set-membership (proposed)|h2": {
+   "eligible": 51550,
+   "issued": 14004,
+   "within": 0.951870894030277,
+   "equal_share": 0.27165858389912706,
+   "equal_MAE": 0.016065520101468504,
+   "equal_within": 0.951870894030277
+  },
+  "Seasonal profile|h2": {
+   "eligible": 51550,
+   "issued": 18987,
+   "within": 0.9491757518301996,
+   "equal_share": 0.27165858389912706,
+   "equal_MAE": 0.016155472587041312,
+   "equal_within": 0.967866323907455
+  },
+  "Kalman filter|h2": {
+   "eligible": 51550,
+   "issued": 23692,
+   "within": 0.9459311159885193,
+   "equal_share": 0.27165858389912706,
+   "equal_MAE": 0.014469040155317865,
+   "equal_within": 0.9710796915167095
+  },
+  "Quantile boosting (CQR)|h2": {
+   "eligible": 51550,
+   "issued": 30248,
+   "within": 0.9697500661200741,
+   "equal_share": 0.27165858389912706,
+   "equal_MAE": 0.012085168195020635,
+   "equal_within": 0.989502999143102
+  }
+ },
  "endpoint_share": 0.048122825117596656
 }

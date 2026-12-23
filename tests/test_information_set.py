@@ -47,3 +47,7 @@ def test_calibration_uses_only_files_produced_by_the_first_test_issue_day(S):
     assert (S.made[:S.last[t].max()] <= S.freeze).all()
     for h in range(2):
         j = S.tidx[t, h]; assert not np.isfinite(S.y[:, t, h][:, (j >= 0) & (S.made[j] > S.freeze)]).any()
+
+def test_usable_observations_are_in_time_order(S):
+    """The Kalman filter and the last-value rules read the composites in file order, also where the periods overlap at the end of a year."""
+    d = np.where(S.q < 2, S.day, -1); assert (np.maximum.accumulate(d, 1)[:, :-1] <= np.where(S.q < 2, S.day, 10**6)[:, 1:]).all()

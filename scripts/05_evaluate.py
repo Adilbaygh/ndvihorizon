@@ -95,6 +95,26 @@ for n, g0 in groups.items():
         g = ok[..., h] & g0
         if g.sum() > 20: rows.append(dict(group=n, window=h + 1, accept05=float((rad[..., h][g] <= .05).mean()), **scores(S.y[..., h][g], o[..., h, 0][g], o[..., h, 1][g])))
 pd.DataFrame(rows).to_csv(OUT / "breakdown.csv", index=False); R["p95_terciles"] = terc.tolist()
+# --- vegetation terciles (0.95 quantile of training NDVI): good targets, share with an interval, coverage with its interval
+R["terciles"] = {f"{i+1}|h{h+1}": dict(good_targets=int((fin[..., h] & (veg == i)).sum()), interval=int((ok[..., h] & (veg == i)).sum()), coverage=boot(pf[h]["cov"], ok[..., h] & (veg == i))) for i in range(3) for h in range(2)}
+# --- window 2 passes at tau = 0.05 although window 1 does not (horizon 0)
+w2 = (st == 0) & (rad[..., 0] > .05) & (rad[..., 1] <= .05) & T; R["only_window2_passes"] = dict(cases=int(w2.sum()), good_targets=int((w2 & fin[..., 1]).sum()), pairs=int(T.sum() * len(S.s)))
+# --- interval centers of all methods, at tau = 0.05 and at the share of forecasts issued by the proposed model (narrowest intervals first)
+R["center"] = {}
+for h in range(2):
+    g = fin[..., h] & np.isfinite(pers[..., 0]); n0 = int((g & (st == 0) & (rad[..., h] <= .05)).sum())
+    for n, (I, C) in M.items():
+        if n == "Persistence": continue                 # one width per window, no ranking
+        e = np.abs(S.y[..., h] - I[..., h, :].mean(-1)); w = np.where(g & ((st == 0) | (n[:3] != "Set")), I[..., h, 1] - I[..., h, 0], np.inf); a = w <= .1; j = np.argsort(w, axis=None, kind="stable")[:n0]
+        R["center"][f"{n}|h{h+1}"] = dict(eligible=int(g.sum()), issued=int(a.sum()), within=float((e[a] <= .05).mean()), equal_share=n0 / int(g.sum()), equal_MAE=float(e.ravel()[j].mean()), equal_within=float((e.ravel()[j] <= .05).mean()))
+# --- sensitivity of (11) to a minimum share of calibration cases with an interval
+Cal = pd.read_csv(OUT / "calibration_main.csv"); Cal = Cal[Cal.ok]; rows = []
+for share in (0, .85, .9):
+    v = Cal[1 - Cal.V - Cal.none >= share].sort_values("MPIW", kind="stable").iloc[0]; q = {x: v[x] for x in ("mode", "a", "eps0", "ratio", "m", "lam")} | {x: int(v[x]) for x in ("H", "nu", "K")}; o_, s_, _ = S.forecast(q, every)
+    for h in range(2):
+        f = fin[..., h]; g = f & (s_ == 0); z = scores(S.y[..., h][g], o_[..., h, 0][g], o_[..., h, 1][g])
+        rows.append(dict(minimum_share=share, H=q["H"], calibration_share=1 - v.V - v.none, calibration_MPIW=v.MPIW, window=h + 1, interval_share=g.sum() / f.sum(), covered_share=z["PICP"] * g.sum() / f.sum(), accept05=(g & (o_[..., h, 1] - o_[..., h, 0] <= .1)).sum() / f.sum(), **z))
+pd.DataFrame(rows).to_csv(OUT / "issue_share.csv", index=False); S.params(th["main"])
 # --- endpoint rule (Corollary 1) and run time
 a = S.params(th["main"])["a"]; d2 = np.abs(np.diff(S.seas, 2, axis=1)); chk = tot = same = 0
 for t in np.nonzero(T)[0]:
